@@ -11,122 +11,86 @@ if( !defined( 'MEDIAWIKI' ) ) {
 	die( "This file is an extension to the MediaWiki software and cannot be used standalone.\n" );
 }
 
-$wgExtensionCredits['parserhook'][] = array(
-	'path'           => __FILE__,
-	'name'           => 'WEnotes',
-	'version'        => '0.9.0',
-	'url'            => 'http://WikiEducator.org/Extension:WEnotes',
-	'author'         => '[http://WikiEducator.org/User:JimTittsler Jim Tittsler]',
-	'description'    => 'add API calls for posting, deleting, or querying a WEnotes microblog',
-);
+class APIWEnotes extends ApiQueryBase {
 
-$wgAPIModules['wenotes'] = 'APIWEnotes';
-
-$wgResourceModules['ext.WEnotes.timeago'] = array(
-	'scripts'       => array( 'jquery.timeago.js' ),
-	'dependencies'  => array( 'jquery' ),
-	'localBasePath' => __DIR__,
-	'remoteExtPath' => 'WEnotes',
-);
-
-$wgResourceModules['ext.WEnotes'] = array(
-	'scripts'       => array( 'WEnotes.js' ),
-	'styles'        => array( 'WEnotes.css' ),
-	'dependencies'  => array( 'mediawiki.api', 'mediawiki.api.edit', 'ext.WEnotes.timeago' ),
-	'localBasePath' => __DIR__,
-	'remoteExtPath' => 'WEnotes',
-);
-
-$wgResourceModules['ext.WEnotes.post'] = array(
-	'scripts'       => array( 'WEnotesPost.js' ),
-	'dependencies'  => array( 'mediawiki.api', 'mediawiki.api.edit' ),
-	'localBasePath' => __DIR__,
-	'remoteExtPath' => 'WEnotes',
-);
-
-$wgHooks['ParserAfterTidy'][] = 'fnWEnotesParserAfterTidy';
-$wgHooks['LoadExtensionSchemaUpdates'][] = 'fnWEnotesSchemaUpdates';
-$wgHooks['ArticleSaveComplete'][] = 'fnWEnotesArticleSaveComplete';
-
-function fnWEnotesParserAfterTidy( &$parser, &$text ) {
-	// All WEnotes widget divs share "WEnotes" as their first CSS class, so a
-	// single strpos() identifies any page containing a WEnotes widget.
-	// MW propagates ParserOutput module registrations to OutputPage so RL
-	// emits them on the initial page render, keeping cost off unrelated pages.
-	if ( strpos( $text, 'class="WEnotes ' ) === false ) {
-		return true;
-	}
-
-	// All widgets need the main module (styles + feed script).
-	$parser->getOutput()->addModuleStyles( 'ext.WEnotes' );
-	$parser->getOutput()->addModules( 'ext.WEnotes' );
-
-	// The post form widget also needs its own script module.
-	if ( strpos( $text, 'WEnotesPost' ) !== false ) {
-		$parser->getOutput()->addModules( 'ext.WEnotes.post' );
-	}
-	return true;
-}
-
-function fnWEnotesSchemaUpdates( DatabaseUpdater $updater ) {
-	$dbType = $updater->getDB()->getType();
-	if ( $dbType === 'mysql' || $dbType === 'sqlite' ) {
-		$updater->addExtensionTable( 'wenotes', __DIR__ . '/wenotes.sql' );
-		$updater->addExtensionTable( 'wenotes_tags', __DIR__ . '/wenotes.sql' );
-	}
-	return true;
-}
-
-function fnWEnotesArticleSaveComplete( &$article, &$user, $text, $summary, $minoredit, $watchthis, $sectionanchor, &$flags, $revision, &$status, $baseRevId ) {
-	$title = $article->getTitle();
-	if ( $title->getNamespace() === NS_USER ) {
-		// Ignore subpages (e.g. User:JimTittsler/WEnotes)
-		if ( strpos( $title->getText(), '/' ) !== false ) {
+	public static function onParserAfterTidy( &$parser, &$text ) {
+		// All WEnotes widget divs share "WEnotes" as their first CSS class, so a
+		// single strpos() identifies any page containing a WEnotes widget.
+		// MW propagates ParserOutput module registrations to OutputPage so RL
+		// emits them on the initial page render, keeping cost off unrelated pages.
+		if ( strpos( $text, 'class="WEnotes ' ) === false ) {
 			return true;
 		}
 
-		$userName = $title->getText();
+		// All widgets need the main module (styles + feed script).
+		$parser->getOutput()->addModuleStyles( 'ext.WEnotes' );
+		$parser->getOutput()->addModules( 'ext.WEnotes' );
 
-		// Check if user has an entry in wenotes_avatars
-		$dbr = wfGetDB( DB_SLAVE );
-		$exists = $dbr->selectField(
-			'wenotes_avatars',
-			'1',
-			array( 'wea_user_name' => $userName ),
-			__METHOD__
-		);
+		// The post form widget also needs its own script module.
+		if ( strpos( $text, 'WEnotesPost' ) !== false ) {
+			$parser->getOutput()->addModules( 'ext.WEnotes.post' );
+		}
+		return true;
+	}
 
-		if ( $exists ) {
-			$wikitext = '';
-			if ( is_object( $text ) && method_exists( $text, 'getNativeData' ) ) {
-				$wikitext = $text->getNativeData();
-			} elseif ( is_object( $text ) && method_exists( $text, 'getText' ) ) {
-				$wikitext = $text->getText();
-			} else {
-				$wikitext = (string)$text;
+	public static function onLoadExtensionSchemaUpdates( DatabaseUpdater $updater ) {
+		$dbType = $updater->getDB()->getType();
+		if ( $dbType === 'mysql' || $dbType === 'sqlite' ) {
+			$updater->addExtensionTable( 'wenotes', __DIR__ . '/wenotes.sql' );
+			$updater->addExtensionTable( 'wenotes_tags', __DIR__ . '/wenotes.sql' );
+		}
+		return true;
+	}
+
+	public static function onArticleSaveComplete( &$article, &$user, $text, $summary, $minoredit, $watchthis, $sectionanchor, &$flags, $revision, &$status, $baseRevId ) {
+		$title = $article->getTitle();
+		if ( $title->getNamespace() === NS_USER ) {
+			// Ignore subpages (e.g. User:JimTittsler/WEnotes)
+			if ( strpos( $title->getText(), '/' ) !== false ) {
+				return true;
 			}
 
-			// Extract avatar image name from wikitext
-			$avatar = '';
-			if ( preg_match( '/\{\{InfoBox\b.*?\|\s*image\s*=\s*([^|\n}]+)/is', $wikitext, $matches ) ) {
-				$avatar = trim( $matches[1] );
-				$avatar = preg_replace( '/^(File|Image):/i', '', $avatar );
-			}
+			$userName = $title->getText();
 
-			// Update the database
-			$dbw = wfGetDB( DB_MASTER );
-			$dbw->update(
+			// Check if user has an entry in wenotes_avatars
+			$dbr = wfGetDB( DB_SLAVE );
+			$exists = $dbr->selectField(
 				'wenotes_avatars',
-				array( 'wea_url' => $avatar ),
+				'1',
 				array( 'wea_user_name' => $userName ),
 				__METHOD__
 			);
-		}
-	}
-	return true;
-}
 
-class APIWEnotes extends ApiQueryBase {
+			if ( $exists ) {
+				$wikitext = '';
+				if ( is_object( $text ) && method_exists( $text, 'getNativeData' ) ) {
+					$wikitext = $text->getNativeData();
+				} elseif ( is_object( $text ) && method_exists( $text, 'getText' ) ) {
+					$wikitext = $text->getText();
+				} else {
+					$wikitext = (string)$text;
+				}
+
+				// Extract avatar image name from wikitext
+				$avatar = '';
+				if ( preg_match( '/\{\{InfoBox\b.*?\|\s*image\s*=\s*([^|\n}]+)/is', $wikitext, $matches ) ) {
+					$avatar = trim( $matches[1] );
+					$avatar = preg_replace( '/^(File|Image):/i', '', $avatar );
+				}
+
+				// Update the database
+				$dbw = wfGetDB( DB_MASTER );
+				$dbw->update(
+					'wenotes_avatars',
+					array( 'wea_url' => $avatar ),
+					array( 'wea_user_name' => $userName ),
+					__METHOD__
+				);
+			}
+		}
+		return true;
+	}
+
 	private function injectAvatars( &$rows ) {
 		if ( empty( $rows ) ) {
 			return;
@@ -375,10 +339,10 @@ class APIWEnotes extends ApiQueryBase {
 		if ( $mode === 'delete' || $id ) {
 			$user = $wgUser->getId();
 			if ( $user <= 0 ) {
-				$this->dieUsage('must be logged in to delete a WEnote', 'notloggedin');
+				$this->dieWithError( new RawMessage( 'must be logged in to delete a WEnote' ), 'notloggedin' );
 			}
 			if ( !$wgUser->isAllowed('delete') ) {
-				$this->dieUsage('user not allowed to delete', 'nodelete');
+				$this->dieWithError( new RawMessage( 'user not allowed to delete' ), 'nodelete' );
 			}
 
 			list($usec, $ts) = explode(' ', microtime());
@@ -418,33 +382,27 @@ class APIWEnotes extends ApiQueryBase {
 		// Post mode
 		$user = $wgUser->getId();
 		if ( $user <= 0 ) {
-			$this->dieUsage('must be logged in to post a WEnote',
-				'notloggedin');
+			$this->dieWithError( new RawMessage( 'must be logged in to post a WEnote' ), 'notloggedin' );
 		}
 		if (!isset($params['tag'])) {
-			$this->dieUsage('tag argument not supplied',
-				'missingtag');
+			$this->dieWithError( new RawMessage( 'tag argument not supplied' ), 'missingtag' );
 		}
 		$tag = strtolower($params['tag']);
 		if (!in_array($tag, $this->getTags())) {
-			$this->dieUsage('unrecognized tag',
-				'badtag');
+			$this->dieWithError( new RawMessage( 'unrecognized tag' ), 'badtag' );
 		}
 		if (!isset($params['text'])) {
-			$this->dieUsage('text argument not supplied',
-				'missingtext');
+			$this->dieWithError( new RawMessage( 'text argument not supplied' ), 'missingtext' );
 		}
 		if (strlen($params['text']) > $wgWEnotesPostLimit) {
-			$this->dieUsage('text posting too long',
-				'toolong');
+			$this->dieWithError( new RawMessage( 'text posting too long' ), 'toolong' );
 		}
 		$inreplyto = '';
 		if (isset($params['reply'])) {
 			$inreplyto = preg_replace('/[^a-z0-9]/i',
 				'', $params['reply']);
 			if ($inreplyto <> $params['reply']) {
-				$this->dieUsage('invalid reply id',
-					'invalidreplyid');
+				$this->dieWithError( new RawMessage( 'invalid reply id' ), 'invalidreplyid' );
 			}
 		}
 		$inreplyroot = '';
@@ -452,8 +410,7 @@ class APIWEnotes extends ApiQueryBase {
 			$inreplyroot = preg_replace('/[^a-z0-9]/i',
 				'', $params['root']);
 			if ($inreplyroot !== $params['root']) {
-				$this->dieUsage('invalid reply id',
-					'invalidreplyid');
+				$this->dieWithError( new RawMessage( 'invalid reply id' ), 'invalidreplyid' );
 			}
 		}
 

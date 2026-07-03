@@ -1,0 +1,44 @@
+{
+	"name": "WEnotes",
+	"version": "0.9.0",
+	"author": [
+		"Jim Tittsler"
+	],
+	"url": "http://WikiEducator.org/Extension:WEnotes",
+	"description": "add API calls for posting, deleting, or querying a WEnotes microblog",
+	"license-name": "GPL-2.0",
+	"type": "parserhook",
+	"AutoloadClasses": {
+		"APIWEnotes": "WEnotes.php"
+	},
+	"APIModules": {
+		"wenotes": "APIWEnotes"
+	},
+	"ResourceModules": {
+		"ext.WEnotes.timeago": {
+			"scripts": [ "jquery.timeago.js" ],
+			"dependencies": [ "jquery" ],
+			"localBasePath": "",
+			"remoteExtPath": "WEnotes"
+		},
+		"ext.WEnotes": {
+			"scripts": [ "WEnotes.js" ],
+			"styles": [ "WEnotes.css" ],
+			"dependencies": [ "mediawiki.api", "mediawiki.api.edit", "ext.WEnotes.timeago" ],
+			"localBasePath": "",
+			"remoteExtPath": "WEnotes"
+		},
+		"ext.WEnotes.post": {
+			"scripts": [ "WEnotesPost.js" ],
+			"dependencies": [ "mediawiki.api", "mediawiki.api.edit" ],
+			"localBasePath": "",
+			"remoteExtPath": "WEnotes"
+		}
+	},
+	"Hooks": {
+		"ParserAfterTidy": "APIWEnotes::onParserAfterTidy",
+		"LoadExtensionSchemaUpdates": "APIWEnotes::onLoadExtensionSchemaUpdates",
+		"ArticleSaveComplete": "APIWEnotes::onArticleSaveComplete"
+	},
+	"manifest_version": 2
+}
