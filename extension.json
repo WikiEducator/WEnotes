@@ -24,13 +24,13 @@
 		"ext.WEnotes": {
 			"scripts": [ "WEnotes.js" ],
 			"styles": [ "WEnotes.css" ],
-			"dependencies": [ "mediawiki.api", "mediawiki.api.edit", "ext.WEnotes.timeago" ],
+			"dependencies": [ "mediawiki.api", "ext.WEnotes.timeago", "jquery.spinner" ],
 			"localBasePath": "",
 			"remoteExtPath": "WEnotes"
 		},
 		"ext.WEnotes.post": {
 			"scripts": [ "WEnotesPost.js" ],
-			"dependencies": [ "mediawiki.api", "mediawiki.api.edit" ],
+			"dependencies": [ "mediawiki.api" ],
 			"localBasePath": "",
 			"remoteExtPath": "WEnotes"
 		}

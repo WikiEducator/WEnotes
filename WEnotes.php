@@ -11,7 +11,7 @@ if( !defined( 'MEDIAWIKI' ) ) {
 	die( "This file is an extension to the MediaWiki software and cannot be used standalone.\n" );
 }
 
-class APIWEnotes extends ApiQueryBase {
+class APIWEnotes extends ApiBase {
 
 	public static function onParserAfterTidy( &$parser, &$text ) {
 		// All WEnotes widget divs share "WEnotes" as their first CSS class, so a
@@ -36,8 +36,9 @@ class APIWEnotes extends ApiQueryBase {
 	public static function onLoadExtensionSchemaUpdates( DatabaseUpdater $updater ) {
 		$dbType = $updater->getDB()->getType();
 		if ( $dbType === 'mysql' || $dbType === 'sqlite' ) {
-			$updater->addExtensionTable( 'wenotes', __DIR__ . '/wenotes.sql' );
-			$updater->addExtensionTable( 'wenotes_tags', __DIR__ . '/wenotes.sql' );
+			$updater->addExtensionTable( 'wenotes', __DIR__ . '/sql/wenotes.sql' );
+			$updater->addExtensionTable( 'wenotes_avatars', __DIR__ . '/sql/wenotes_avatars.sql' );
+			$updater->addExtensionTable( 'wenotes_tags', __DIR__ . '/sql/wenotes_tags.sql' );
 		}
 		return true;
 	}
@@ -53,7 +54,7 @@ class APIWEnotes extends ApiQueryBase {
 			$userName = $title->getText();
 
 			// Check if user has an entry in wenotes_avatars
-			$dbr = wfGetDB( DB_SLAVE );
+			$dbr = wfGetDB( DB_REPLICA );
 			$exists = $dbr->selectField(
 				'wenotes_avatars',
 				'1',
@@ -106,7 +107,7 @@ class APIWEnotes extends ApiQueryBase {
 			return;
 		}
 
-		$dbr = wfGetDB( DB_SLAVE );
+		$dbr = wfGetDB( DB_REPLICA );
 		$res = $dbr->select(
 			'wenotes_avatars',
 			array( 'wea_user_name', 'wea_url' ),
@@ -155,7 +156,7 @@ class APIWEnotes extends ApiQueryBase {
 		foreach ( $rows as $row ) {
 			$vids[] = $row['id'];
 		}
-		$dbr = wfGetDB( DB_SLAVE );
+		$dbr = wfGetDB( DB_REPLICA );
 		$res = $dbr->select(
 			'wevotes',
 			array( 'wev_vid', 'wev_vote' ),
@@ -200,8 +201,8 @@ class APIWEnotes extends ApiQueryBase {
 		return array();
 	}
 
-	public function __construct( $query, $moduleName ) {
-		parent :: __construct( $query, $moduleName, '' );
+	public function __construct( $mainModule, $moduleName ) {
+		parent :: __construct( $mainModule, $moduleName, '' );
 	}
 
 	public function execute() {
@@ -235,7 +236,7 @@ class APIWEnotes extends ApiQueryBase {
 					return;
 				}
 
-				$dbr = wfGetDB( DB_SLAVE );
+				$dbr = wfGetDB( DB_REPLICA );
 				$res = $dbr->select(
 					'wenotes',
 					array( 'wen_id', 'wen_doc' ),
@@ -245,7 +246,9 @@ class APIWEnotes extends ApiQueryBase {
 
 				$docsMap = array();
 				foreach ( $res as $row ) {
-					$docsMap[$row->wen_id] = json_decode( $row->wen_doc, true );
+					$doc = json_decode( $row->wen_doc, true );
+					$doc[ApiResult::META_PRESERVE_KEYS] = array( '_id' );
+					$docsMap[$row->wen_id] = $doc;
 				}
 
 				$rows = array();
@@ -283,7 +286,7 @@ class APIWEnotes extends ApiQueryBase {
 				$conds['wen_page'] = $params['page'];
 			}
 
-			$dbr = wfGetDB( DB_SLAVE );
+			$dbr = wfGetDB( DB_REPLICA );
 
 			if ( isset( $params['after'] ) ) {
 				$afterQuote = $dbr->addQuotes( $params['after'] );
@@ -312,9 +315,11 @@ class APIWEnotes extends ApiQueryBase {
 
 			$rows = array();
 			foreach ( $res as $row ) {
+				$doc = json_decode( $row->wen_doc, true );
+				$doc[ApiResult::META_PRESERVE_KEYS] = array( '_id' );
 				$rows[] = array(
 					'id' => $row->wen_id,
-					'doc' => json_decode( $row->wen_doc, true )
+					'doc' => $doc
 				);
 			}
 
@@ -417,7 +422,7 @@ class APIWEnotes extends ApiQueryBase {
 		list($usec, $ts) = explode(' ', microtime());
 
 		// retrieve user avatar url/filename from wenotes_avatars table
-		$dbr = wfGetDB( DB_SLAVE );
+		$dbr = wfGetDB( DB_REPLICA );
 		$avatarRow = $dbr->selectRow(
 			'wenotes_avatars',
 			array( 'wea_url' ),

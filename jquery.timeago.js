@@ -15,13 +15,13 @@
  */
 
 (function (factory) {
-  if (typeof define === 'function' && define.amd) {
-    // AMD. Register as an anonymous module.
-    define(['jquery'], factory);
-  } else if (typeof module === 'object' && typeof module.exports === 'object') {
-    factory(require('jquery'));
-  } else {
-    // Browser globals
+  // Always use the browser-globals path (skip the standard AMD/CommonJS
+  // detection): MediaWiki's ResourceLoader provides real `require`/`module`
+  // values to every module's top-level scope, even plain "scripts" modules,
+  // which makes that detection misfire and call require('jquery') — and
+  // jQuery's own RL module never populates module.exports, so that resolves
+  // to {} instead of real jQuery.
+  {
     factory(jQuery);
   }
 }(function ($) {

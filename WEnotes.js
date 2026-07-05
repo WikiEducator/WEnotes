@@ -605,7 +605,7 @@ window.msg_counter = window.msg_counter || [];
             taglc = tag.toLowerCase(),
             count = wendivs[ix].moreCount,
             $wenm = $("#WEnotesMore" + ix),
-            $wenmdi = $("#WEnotesMoreDiv" + ix + " img");
+            $wenmdi = $("#WEnotesMoreDiv" + ix + " .WEnotesMoreSpinner");
 
         $wenmdi.show();
         $wenm.hide();
@@ -738,7 +738,7 @@ window.msg_counter = window.msg_counter || [];
                         $insertAfter.after(
                             '<div class="WEnotesMore" id="WEnotesMoreDiv' +
                                 ix +
-                                '"><img src="/skins/common/images/ajax-loader.gif" />' +
+                                '"><span class="WEnotesMoreSpinner"></span>' +
                                 '<input id="WEnotesMore' +
                                 ix +
                                 '" type="submit" value="' +
@@ -746,6 +746,9 @@ window.msg_counter = window.msg_counter || [];
                                 '" />' +
                                 '</div><br clear="all" />',
                         );
+                        $("#WEnotesMoreDiv" + ix + " .WEnotesMoreSpinner")
+                            .append($.createSpinner({ size: "small" }))
+                            .hide();
                         $("#WEnotesMore" + ix).bind(
                             "click",
                             { ix: ix },

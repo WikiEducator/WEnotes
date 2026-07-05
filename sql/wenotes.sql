@@ -16,15 +16,3 @@ CREATE INDEX /*i*/wen_tag_time ON /*_*/wenotes (wen_tag, wen_timestamp);
 CREATE INDEX /*i*/wen_page_time ON /*_*/wenotes (wen_page, wen_timestamp);
 CREATE INDEX /*i*/wen_timestamp ON /*_*/wenotes (wen_timestamp);
 
-CREATE TABLE /*_*/wenotes_avatars (
-  wea_user_name varchar(255) NOT NULL PRIMARY KEY,
-  wea_url varchar(255) NOT NULL
-) /*$wgDBTableOptions*/;
-
-CREATE TABLE /*_*/wenotes_tags (
-  wet_id varchar(32) NOT NULL,
-  wet_tag varchar(64) NOT NULL,
-  PRIMARY KEY (wet_id, wet_tag)
-) /*$wgDBTableOptions*/;
-
-CREATE INDEX /*i*/wet_tag ON /*_*/wenotes_tags (wet_tag);

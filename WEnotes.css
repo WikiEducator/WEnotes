@@ -32,11 +32,9 @@
 .WEnotesMore {
     margin-left: 53px;
 }
-.WEnotesMore img {
-    display: none !important;
+.WEnotesMore .WEnotesMoreSpinner {
+    display: inline-block;
     margin-left: 20px;
-    width: 16px;
-    height: 16px;
 }
 
 .icon-mail-reply,
