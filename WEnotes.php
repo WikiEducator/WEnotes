@@ -11,6 +11,9 @@ if( !defined( 'MEDIAWIKI' ) ) {
 	die( "This file is an extension to the MediaWiki software and cannot be used standalone.\n" );
 }
 
+use MediaWiki\Revision\RevisionRecord;
+use MediaWiki\Revision\SlotRecord;
+
 class APIWEnotes extends ApiBase {
 
 	public static function onParserAfterTidy( &$parser, &$text ) {
@@ -43,52 +46,87 @@ class APIWEnotes extends ApiBase {
 		return true;
 	}
 
-	public static function onArticleSaveComplete( &$article, &$user, $text, $summary, $minoredit, $watchthis, $sectionanchor, &$flags, $revision, &$status, $baseRevId ) {
-		$title = $article->getTitle();
-		if ( $title->getNamespace() === NS_USER ) {
-			// Ignore subpages (e.g. User:JimTittsler/WEnotes)
-			if ( strpos( $title->getText(), '/' ) !== false ) {
-				return true;
-			}
-
-			$userName = $title->getText();
-
-			// Check if user has an entry in wenotes_avatars
-			$dbr = wfGetDB( DB_REPLICA );
-			$exists = $dbr->selectField(
-				'wenotes_avatars',
-				'1',
-				array( 'wea_user_name' => $userName ),
-				__METHOD__
-			);
-
-			if ( $exists ) {
-				$wikitext = '';
-				if ( is_object( $text ) && method_exists( $text, 'getNativeData' ) ) {
-					$wikitext = $text->getNativeData();
-				} elseif ( is_object( $text ) && method_exists( $text, 'getText' ) ) {
-					$wikitext = $text->getText();
-				} else {
-					$wikitext = (string)$text;
+	/**
+	 * Find the avatar image named in a user page's personal infobox
+	 * ({{Infobox personal}}, {{Infobox_personal}} or {{InfoBox}}, with
+	 * a Photo= or image= field).
+	 *
+	 * @param string $wikitext
+	 * @return string file name (without namespace), or '' if none found
+	 */
+	public static function extractAvatar( $wikitext ) {
+		if ( !preg_match( '/\{\{\s*info[ _]?box[ _a-z]*\s*(?=[|}])/i', $wikitext, $m, PREG_OFFSET_CAPTURE ) ) {
+			return '';
+		}
+		// the infobox runs to its matching }}
+		$start = $m[0][1];
+		$depth = 0;
+		$len = strlen( $wikitext );
+		for ( $i = $start; $i < $len - 1; $i++ ) {
+			$pair = substr( $wikitext, $i, 2 );
+			if ( $pair === '{{' ) {
+				$depth++;
+				$i++;
+			} elseif ( $pair === '}}' ) {
+				$depth--;
+				$i++;
+				if ( $depth === 0 ) {
+					break;
 				}
-
-				// Extract avatar image name from wikitext
-				$avatar = '';
-				if ( preg_match( '/\{\{InfoBox\b.*?\|\s*image\s*=\s*([^|\n}]+)/is', $wikitext, $matches ) ) {
-					$avatar = trim( $matches[1] );
-					$avatar = preg_replace( '/^(File|Image):/i', '', $avatar );
-				}
-
-				// Update the database
-				$dbw = wfGetDB( DB_MASTER );
-				$dbw->update(
-					'wenotes_avatars',
-					array( 'wea_url' => $avatar ),
-					array( 'wea_user_name' => $userName ),
-					__METHOD__
-				);
 			}
 		}
+		$box = substr( $wikitext, $start, $i - $start + 1 );
+		if ( !preg_match( '/\|\s*(?:photo|image)\s*=([^\n]*)/i', $box, $m ) ) {
+			return '';
+		}
+		$value = $m[1];
+		if ( preg_match( '/\[\[\s*(?:file|image)\s*:\s*([^|\]]+)/i', $value, $link ) ) {
+			$value = $link[1];
+		} else {
+			$value = preg_replace( '/^\s*(?:file|image)\s*:\s*/i', '', $value );
+			$value = explode( '|', $value )[0];
+		}
+		// drop direction marks some editors leave after the name
+		$value = trim( preg_replace( '/[\x{200E}\x{200F}]/u', '', $value ) );
+		if ( !preg_match( '/\.(?:jpe?g|png|gif|svg|webp)$/i', $value ) ) {
+			return '';
+		}
+		return $value;
+	}
+
+	/**
+	 * When a user saves their own user page on the wiki that holds the
+	 * WEnotes tables (English), refresh their stored avatar.  Only a
+	 * found image replaces the stored one, so an unrecognised page layout
+	 * never wipes an avatar.
+	 */
+	public static function onPageSaveComplete( $wikiPage, $user, $summary, $flags, $revisionRecord, $editResult ) {
+		global $wgSharedDB, $wgSharedTables;
+		// on the Spanish wiki the avatars table is English's
+		if ( $wgSharedDB && in_array( 'wenotes_avatars', $wgSharedTables ) ) {
+			return true;
+		}
+		$title = $wikiPage->getTitle();
+		// root user pages only (not e.g. User:JimTittsler/WEnotes)
+		if ( $title->getNamespace() !== NS_USER || strpos( $title->getText(), '/' ) !== false ) {
+			return true;
+		}
+		$content = $revisionRecord->getContent( SlotRecord::MAIN, RevisionRecord::RAW );
+		if ( !( $content instanceof TextContent ) ) {
+			return true;
+		}
+		$avatar = self::extractAvatar( $content->getText() );
+		if ( $avatar === '' ) {
+			return true;
+		}
+		$userName = $title->getText();
+		$dbw = wfGetDB( DB_MASTER );
+		$dbw->update(
+			'wenotes_avatars',
+			array( 'wea_url' => $avatar ),
+			array( 'wea_user_name' => $userName, 'wea_url != ' . $dbw->addQuotes( $avatar ) ),
+			__METHOD__
+		);
 		return true;
 	}
 
@@ -183,7 +221,7 @@ class APIWEnotes extends ApiBase {
 		global $wgWEnotesTagsNS, $wgWEnotesTagsTitle, $wgWEnotesTags;
 		$title = Title::makeTitle( $wgWEnotesTagsNS, $wgWEnotesTagsTitle );
 		$wikiPage = new WikiPage( $title );
-		$content = $wikiPage->getContent( Revision::RAW );
+		$content = $wikiPage->getContent( RevisionRecord::RAW );
 		if ( isset($wgWEnotesTagsNS ) && isset( $wgWEnotesTagsTitle ) && ( $content === null ) ) {
 			error_log( "WEnotes getTags page ($wgWEnotesTagsNS:$wgWEnotesTagsTitle) is unavailable");
 		}
@@ -439,20 +477,9 @@ class APIWEnotes extends ApiBase {
 			$wikiPage = new WikiPage( $title );
 			$avatar = '';
 			if ( $wikiPage->exists() ) {
-				$content = $wikiPage->getContent( Revision::RAW );
-				if ( $content !== null ) {
-					$wikitext = '';
-					if ( is_object( $content ) && method_exists( $content, 'getNativeData' ) ) {
-						$wikitext = $content->getNativeData();
-					} elseif ( is_object( $content ) && method_exists( $content, 'getText' ) ) {
-						$wikitext = $content->getText();
-					} else {
-						$wikitext = (string)$content;
-					}
-					if ( preg_match( '/\{\{InfoBox\b.*?\|\s*image\s*=\s*([^|\n}]+)/is', $wikitext, $matches ) ) {
-						$avatar = trim( $matches[1] );
-						$avatar = preg_replace( '/^(File|Image):/i', '', $avatar );
-					}
+				$content = $wikiPage->getContent( RevisionRecord::RAW );
+				if ( $content instanceof TextContent ) {
+					$avatar = self::extractAvatar( $content->getText() );
 				}
 			}
 			// Cache the extracted avatar file name (or empty string if none found)

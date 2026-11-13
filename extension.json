@@ -38,7 +38,7 @@
 	"Hooks": {
 		"ParserAfterTidy": "APIWEnotes::onParserAfterTidy",
 		"LoadExtensionSchemaUpdates": "APIWEnotes::onLoadExtensionSchemaUpdates",
-		"ArticleSaveComplete": "APIWEnotes::onArticleSaveComplete"
+		"PageSaveComplete": "APIWEnotes::onPageSaveComplete"
 	},
 	"manifest_version": 2
 }
