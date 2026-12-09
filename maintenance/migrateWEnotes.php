@@ -81,7 +81,7 @@ class MigrateWEnotes extends Maintenance {
 		$total = count( $rows );
 		$this->output( "Found $total documents in CouchDB notes database. Starting migration...\n" );
 
-		$dbw = wfGetDB( DB_MASTER );
+		$dbw = $this->getPrimaryDB();
 		$inserted = 0;
 		$updated = 0;
 		$skipped = 0;
@@ -224,7 +224,7 @@ class MigrateWEnotes extends Maintenance {
 		$total = count( $rows );
 		$this->output( "Found $total documents in CouchDB avatars database. Starting migration...\n" );
 
-		$dbw = wfGetDB( DB_MASTER );
+		$dbw = $this->getPrimaryDB();
 		$inserted = 0;
 		$updated = 0;
 		$skipped = 0;

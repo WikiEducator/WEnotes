@@ -11,6 +11,7 @@ if( !defined( 'MEDIAWIKI' ) ) {
 	die( "This file is an extension to the MediaWiki software and cannot be used standalone.\n" );
 }
 
+use MediaWiki\MediaWikiServices;
 use MediaWiki\Revision\RevisionRecord;
 use MediaWiki\Revision\SlotRecord;
 
@@ -26,12 +27,12 @@ class APIWEnotes extends ApiBase {
 		}
 
 		// All widgets need the main module (styles + feed script).
-		$parser->getOutput()->addModuleStyles( 'ext.WEnotes' );
-		$parser->getOutput()->addModules( 'ext.WEnotes' );
+		$parser->getOutput()->addModuleStyles( [ 'ext.WEnotes' ] );
+		$parser->getOutput()->addModules( [ 'ext.WEnotes' ] );
 
 		// The post form widget also needs its own script module.
 		if ( strpos( $text, 'WEnotesPost' ) !== false ) {
-			$parser->getOutput()->addModules( 'ext.WEnotes.post' );
+			$parser->getOutput()->addModules( [ 'ext.WEnotes.post' ] );
 		}
 		return true;
 	}
@@ -120,7 +121,7 @@ class APIWEnotes extends ApiBase {
 			return true;
 		}
 		$userName = $title->getText();
-		$dbw = wfGetDB( DB_MASTER );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$dbw->update(
 			'wenotes_avatars',
 			array( 'wea_url' => $avatar ),
@@ -145,7 +146,7 @@ class APIWEnotes extends ApiBase {
 			return;
 		}
 
-		$dbr = wfGetDB( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$res = $dbr->select(
 			'wenotes_avatars',
 			array( 'wea_user_name', 'wea_url' ),
@@ -165,7 +166,7 @@ class APIWEnotes extends ApiBase {
 				if ( preg_match( '/^https?:\/\//i', $avatarVal ) ) {
 					$url = $avatarVal;
 				} else {
-					$file = wfFindFile( $avatarVal );
+					$file = MediaWikiServices::getInstance()->getRepoGroup()->findFile($avatarVal );
 					if ( $file ) {
 						$thumb = $file->transform( array( 'width' => 48 ) );
 						if ( $thumb ) {
@@ -187,14 +188,14 @@ class APIWEnotes extends ApiBase {
 
 	private function injectFavoriteStatus( &$rows ) {
 		global $wgUser;
-		if ( empty( $rows ) || !$wgUser->isLoggedIn() ) {
+		if ( empty( $rows ) || !$wgUser->isRegistered() ) {
 			return;
 		}
 		$vids = array();
 		foreach ( $rows as $row ) {
 			$vids[] = $row['id'];
 		}
-		$dbr = wfGetDB( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$res = $dbr->select(
 			'wevotes',
 			array( 'wev_vid', 'wev_vote' ),
@@ -274,7 +275,7 @@ class APIWEnotes extends ApiBase {
 					return;
 				}
 
-				$dbr = wfGetDB( DB_REPLICA );
+				$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 				$res = $dbr->select(
 					'wenotes',
 					array( 'wen_id', 'wen_doc' ),
@@ -324,7 +325,7 @@ class APIWEnotes extends ApiBase {
 				$conds['wen_page'] = $params['page'];
 			}
 
-			$dbr = wfGetDB( DB_REPLICA );
+			$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 
 			if ( isset( $params['after'] ) ) {
 				$afterQuote = $dbr->addQuotes( $params['after'] );
@@ -391,7 +392,7 @@ class APIWEnotes extends ApiBase {
 			list($usec, $ts) = explode(' ', microtime());
 			$timestamp = date('Y-m-d\TH:i:s.000\Z', $ts);
 
-			$dbw = wfGetDB( DB_MASTER );
+			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 			$row = $dbw->selectRow(
 				'wenotes',
 				array( 'wen_doc' ),
@@ -460,7 +461,7 @@ class APIWEnotes extends ApiBase {
 		list($usec, $ts) = explode(' ', microtime());
 
 		// retrieve user avatar url/filename from wenotes_avatars table
-		$dbr = wfGetDB( DB_REPLICA );
+		$dbr = MediaWikiServices::getInstance()->getConnectionProvider()->getReplicaDatabase();
 		$avatarRow = $dbr->selectRow(
 			'wenotes_avatars',
 			array( 'wea_url' ),
@@ -483,7 +484,7 @@ class APIWEnotes extends ApiBase {
 				}
 			}
 			// Cache the extracted avatar file name (or empty string if none found)
-			$dbw = wfGetDB( DB_MASTER );
+			$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 			$dbw->insert(
 				'wenotes_avatars',
 				array(
@@ -501,7 +502,7 @@ class APIWEnotes extends ApiBase {
 			if ( preg_match( '/^https?:\/\//i', $imgurl ) ) {
 				$resolvedImgUrl = $imgurl;
 			} else {
-				$file = wfFindFile( $imgurl );
+				$file = MediaWikiServices::getInstance()->getRepoGroup()->findFile($imgurl );
 				if ( $file ) {
 					$thumb = $file->transform( array( 'width' => 48 ) );
 					if ( $thumb ) {
@@ -547,7 +548,7 @@ class APIWEnotes extends ApiBase {
 		}
 
 		// Insert into MariaDB wenotes table
-		$dbw = wfGetDB( DB_MASTER );
+		$dbw = MediaWikiServices::getInstance()->getConnectionProvider()->getPrimaryDatabase();
 		$dbw->insert(
 			'wenotes',
 			array(

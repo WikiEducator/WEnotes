@@ -18,10 +18,14 @@ The feed is inserted into a named <nowiki><DIV></nowiki> on the page, allowing a
     data-context="<!--{$context|escape:'quotes'}-->" 
     data-tag="<!--{$tag|escape:'quotes'}-->" 
     data-count="<!--{$count|escape:'quotes'}-->" 
-    data-lang="<!--{$language|escape:'quotes'}-->"><img class="WEnotesSpinner" src="/skins/common/images/ajax-loader.gif" alt="Loading..." style="margin-left: 53px;" /></div>
+    data-lang="<!--{$language|escape:'quotes'}-->"><div class="WEnotesSpinner"></div></div>
 <script type="text/javascript">/*<![CDATA[*/
-mw.loader.using( 'ext.WEnotes', function () {
+// [modules, callback] form: MediaWiki runs it once ext.WEnotes is loaded,
+// even if this inline script runs before mw/mw.loader.using exist.
+( window.RLQ = window.RLQ || [] ).push( [ [ 'ext.WEnotes' ], function () {
+  // ext.WEnotes depends on jquery.spinner; WEnotes.js removes .WEnotesSpinner
+  $( 'div.WEnotes .WEnotesSpinner:empty' ).append( $.createSpinner( { size: 'large', type: 'block' } ) );
   $( 'div.WEnotes:first' ).triggerHandler( 'WEnotes' );
-} );
+} ] );
 /*]]>*/</script>
 </includeonly>
