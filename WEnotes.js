@@ -47,24 +47,25 @@ window.msg_counter = window.msg_counter || [];
         }
         // try to get the tag from the div
         if (mw.config.get("wgUserName") && tag) {
-            api.post({
+            var $star = $(this);
+            var setStar = function (on) {
+                $star
+                    .toggleClass("icon-star", on)
+                    .toggleClass("icon-star-empty", !on)
+                    .attr("title", on ? "unfavorite" : "favorite");
+            };
+            setStar(notliked);
+            // WEvotes needs a CSRF token to record a vote.
+            api.postWithEditToken({
                 action: "wevotes",
                 vopid: "WN" + tag.toLowerCase(),
                 vovid: id.slice(5),
                 vovote: notliked ? 1 : 0,
                 vopage: mw.config.get("wgArticleId"),
+            }).fail(function (code) {
+                setStar(!notliked);
+                alert("Unable to save your favorite (" + code + ").");
             });
-            if (notliked) {
-                $(this)
-                    .removeClass("icon-star-empty")
-                    .addClass("icon-star")
-                    .attr("title", "unfavorite");
-            } else {
-                $(this)
-                    .removeClass("icon-star")
-                    .addClass("icon-star-empty")
-                    .attr("title", "favorite");
-            }
         } else {
             alert("You must be logged in to vote.");
         }
