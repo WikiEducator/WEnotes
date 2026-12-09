@@ -226,8 +226,8 @@ class APIWEnotes extends ApiBase {
 		if ( isset($wgWEnotesTagsNS ) && isset( $wgWEnotesTagsTitle ) && ( $content === null ) ) {
 			error_log( "WEnotes getTags page ($wgWEnotesTagsNS:$wgWEnotesTagsTitle) is unavailable");
 		}
-		if ( $content !== null ) {
-			$text = ContentHandler::getContentText( $content );
+		if ( $content instanceof TextContent ) {
+			$text = $content->getText();
 			$tags = explode( "\n", $text );
 			$tags = array_map( 'trim', $tags );
 			$tags = array_filter( $tags, function ( $e ) {
@@ -281,6 +281,8 @@ class APIWEnotes extends ApiBase {
 				foreach ( $res as $row ) {
 					$doc = json_decode( $row->wen_doc, true );
 					$doc[ApiResult::META_PRESERVE_KEYS] = array( '_id' );
+					// formatversion=1 (the default) turns true into "" (falsy in JS); keep these as true.
+					$doc[ApiResult::META_BC_BOOLS] = array( 'we_d', 'favorited' );
 					$docsMap[$row->wen_id] = $doc;
 				}
 
@@ -350,6 +352,8 @@ class APIWEnotes extends ApiBase {
 			foreach ( $res as $row ) {
 				$doc = json_decode( $row->wen_doc, true );
 				$doc[ApiResult::META_PRESERVE_KEYS] = array( '_id' );
+				// formatversion=1 (the default) turns true into "" (falsy in JS); keep these as true.
+				$doc[ApiResult::META_BC_BOOLS] = array( 'we_d', 'favorited' );
 				$rows[] = array(
 					'id' => $row->wen_id,
 					'doc' => $doc
