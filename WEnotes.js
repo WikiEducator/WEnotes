@@ -162,16 +162,6 @@ window.msg_counter = window.msg_counter || [];
                 if (userFullname == "undefined") {
                     userFullname = user.screen_name;
                 }
-                console.log("timeLink = " + JSON.stringify(timeLink));
-                console.log("profileURL = " + JSON.stringify(profileURL));
-                console.log(
-                    "(mastodon) tag, we_tags, we_tag = " +
-                        tag +
-                        ", " +
-                        d.we_tags +
-                        ", " +
-                        d.we_tag,
-                );
                 break;
             case "feed":
                 timeLink = d.we_link;
@@ -259,16 +249,8 @@ window.msg_counter = window.msg_counter || [];
                         href = "https://identi.ca/group/" + moniker;
                         break;
                     case "#": // link tags
-                        console.log("in hashtag...");
                         if (source === "mastodon") {
                             if (d.tags && d.tags.length > 0 && d.tags[0].url) {
-                                console.log(
-                                    "we've got d.tags.url:",
-                                    d.tags[0].url,
-                                );
-                                console.log("word is ", word);
-                                console.log("text is ", text);
-                                console.log("origtext is ", origtext);
                                 href = d.tags[0].url;
                             } else {
                                 href = sourceTag[source] + moniker;
@@ -642,7 +624,6 @@ window.msg_counter = window.msg_counter || [];
                 }
 
                 var lang = getLang();
-                console.log("in return from getMore, got lang " + lang);
                 for (i = 0; i < rows.length; i++) {
                     d = rows[i].doc;
                     if (d.we_timestamp > wendivs[ix].last) {
@@ -1007,7 +988,6 @@ window.msg_counter = window.msg_counter || [];
                 id: id,
             })
                 .done(function () {
-                    console.log("deleting mention designated by " + id);
                     $("#WEitf" + id).hide("fast");
                 })
                 .fail(function () {
@@ -1019,7 +999,6 @@ window.msg_counter = window.msg_counter || [];
     $("div.WEnotes").on("WEnotes", WEnotesHandler);
 
     if (wendivs.length) {
-        console.log("wendivs has length " + wendivs.length);
         $("div.WEnotes:first").triggerHandler("WEnotes");
     }
 })(mediaWiki, jQuery);
