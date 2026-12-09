@@ -187,8 +187,8 @@ class APIWEnotes extends ApiBase {
 	}
 
 	private function injectFavoriteStatus( &$rows ) {
-		global $wgUser;
-		if ( empty( $rows ) || !$wgUser->isRegistered() ) {
+		$currentUser = $this->getUser();
+		if ( empty( $rows ) || !$currentUser->isRegistered() ) {
 			return;
 		}
 		$vids = array();
@@ -200,7 +200,7 @@ class APIWEnotes extends ApiBase {
 			'wevotes',
 			array( 'wev_vid', 'wev_vote' ),
 			array(
-				'wev_user_name' => $wgUser->getName(),
+				'wev_user_name' => $currentUser->getName(),
 				'wev_vid' => $vids
 			),
 			__METHOD__
@@ -245,8 +245,9 @@ class APIWEnotes extends ApiBase {
 	}
 
 	public function execute() {
-		global $wgUser, $wgServer;
+		global $wgServer;
 		global $wgWEnotesPostLimit;
+		$currentUser = $this->getUser();
 		$params = $this->extractRequestParams();
 		$mode = isset( $params['mode'] ) ? $params['mode'] : 'post';
 		$id = isset( $params['id'] ) ? $params['id'] : null;
@@ -381,11 +382,11 @@ class APIWEnotes extends ApiBase {
 
 		// Delete/edit mode
 		if ( $mode === 'delete' || $id ) {
-			$user = $wgUser->getId();
+			$user = $currentUser->getId();
 			if ( $user <= 0 ) {
 				$this->dieWithError( new RawMessage( 'must be logged in to delete a WEnote' ), 'notloggedin' );
 			}
-			if ( !$wgUser->isAllowed('delete') ) {
+			if ( !$currentUser->isAllowed('delete') ) {
 				$this->dieWithError( new RawMessage( 'user not allowed to delete' ), 'nodelete' );
 			}
 
@@ -403,14 +404,14 @@ class APIWEnotes extends ApiBase {
 			if ( $row ) {
 				$doc = json_decode( $row->wen_doc, true );
 				$doc['we_d'] = true;
-				$doc['we_d_by'] = $wgUser->getName();
+				$doc['we_d_by'] = $currentUser->getName();
 				$doc['we_d_at'] = $timestamp;
 
 				$dbw->update(
 					'wenotes',
 					array(
 						'wen_deleted' => 1,
-						'wen_deleted_by' => $wgUser->getName(),
+						'wen_deleted_by' => $currentUser->getName(),
 						'wen_deleted_at' => $timestamp,
 						'wen_doc' => json_encode( $doc )
 					),
@@ -424,7 +425,7 @@ class APIWEnotes extends ApiBase {
 		}
 
 		// Post mode
-		$user = $wgUser->getId();
+		$user = $currentUser->getId();
 		if ( $user <= 0 ) {
 			$this->dieWithError( new RawMessage( 'must be logged in to post a WEnote' ), 'notloggedin' );
 		}
@@ -465,7 +466,7 @@ class APIWEnotes extends ApiBase {
 		$avatarRow = $dbr->selectRow(
 			'wenotes_avatars',
 			array( 'wea_url' ),
-			array( 'wea_user_name' => $wgUser->getName() ),
+			array( 'wea_user_name' => $currentUser->getName() ),
 			__METHOD__
 		);
 
@@ -473,7 +474,7 @@ class APIWEnotes extends ApiBase {
 			$imgurl = $avatarRow->wea_url;
 		} else {
 			// First post for this user. Perform a local scan of their user page for an avatar.
-			$userName = $wgUser->getName();
+			$userName = $currentUser->getName();
 			$title = Title::makeTitle( NS_USER, $userName );
 			$wikiPage = new WikiPage( $title );
 			$avatar = '';
@@ -522,13 +523,13 @@ class APIWEnotes extends ApiBase {
 		$tags = array_values( array_unique( $tags ) );
 
 		$data = array(
-			'from_user' => $wgUser->getName(),
-			'from_user_name' => $wgUser->getRealName(),
+			'from_user' => $currentUser->getName(),
+			'from_user_name' => $currentUser->getRealName(),
 			'created_at' => date('r', $ts),
 			'profile_image_url' => $resolvedImgUrl,
 			'text' => $params['text'],
 			'id' => $ts . substr("00000$usec", 0, 6),
-			'profile_url' => $wgServer. '/User:' . $wgUser->getTitleKey(),
+			'profile_url' => $wgServer. '/User:' . $currentUser->getTitleKey(),
 			'we_source' => 'wikieducator',
 			'we_tags' => $tags,
 			'we_timestamp' => date('Y-m-d\TH:i:s.000\Z', $ts)
@@ -536,7 +537,7 @@ class APIWEnotes extends ApiBase {
 		$data['_id'] = $data['id'];
 
 		// if email adr available, store gravatar hash
-		$email = $wgUser->getEmail();
+		$email = $currentUser->getEmail();
 		if ($email <> '') {
 			$data['gravatar'] = md5(strtolower(trim($email)));
 		}
