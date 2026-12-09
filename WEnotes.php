@@ -249,15 +249,8 @@ class APIWEnotes extends ApiBase {
 		global $wgWEnotesPostLimit;
 		$currentUser = $this->getUser();
 		$params = $this->extractRequestParams();
-		$mode = isset( $params['mode'] ) ? $params['mode'] : 'post';
 		$id = isset( $params['id'] ) ? $params['id'] : null;
-
-		// Determine mode if not explicitly set
-		if ( $id ) {
-			$mode = 'delete';
-		} elseif ( isset( $params['ids'] ) || isset( $params['before'] ) || isset( $params['after'] ) || ( isset( $params['tag'] ) && !isset( $params['text'] ) ) ) {
-			$mode = 'get';
-		}
+		$mode = $this->getRequestMode();
 
 		if ( $mode === 'get' ) {
 			$result = $this->getResult();
@@ -584,6 +577,44 @@ class APIWEnotes extends ApiBase {
 		} else {
 			error_log('no value for wenlang...');
 		}
+	}
+
+	/**
+	 * Work out whether this request reads notes ('get') or changes them
+	 * ('post' or 'delete'). An id means delete; ids/before/after, or a tag
+	 * without text, mean get; otherwise the mode parameter (default post).
+	 *
+	 * Reads the raw request rather than extractRequestParams(), because
+	 * needsToken() is called while the parameter list itself is being built.
+	 */
+	private function getRequestMode() {
+		$main = $this->getMain();
+		if ( $main->getVal( 'id' ) ) {
+			return 'delete';
+		}
+		if ( $main->getCheck( 'ids' ) || $main->getCheck( 'before' ) || $main->getCheck( 'after' )
+			|| ( $main->getCheck( 'tag' ) && !$main->getCheck( 'text' ) )
+		) {
+			return 'get';
+		}
+		$mode = $main->getVal( 'mode', 'post' );
+		return in_array( $mode, array( 'post', 'delete', 'get' ), true ) ? $mode : 'post';
+	}
+
+	/**
+	 * Posting and deleting notes need a CSRF token and a POST request,
+	 * so another site cannot make a logged-in user's browser do either.
+	 */
+	public function needsToken() {
+		return $this->getRequestMode() === 'get' ? false : 'csrf';
+	}
+
+	public function mustBePosted() {
+		return $this->getRequestMode() !== 'get';
+	}
+
+	public function isWriteMode() {
+		return $this->getRequestMode() !== 'get';
 	}
 
 	public function getAllowedParams() {
