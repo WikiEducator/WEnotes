@@ -525,7 +525,8 @@ class APIWEnotes extends ApiBase {
 			'created_at' => date('r', $ts),
 			'profile_image_url' => $resolvedImgUrl,
 			'text' => $params['text'],
-			'id' => $ts . substr("00000$usec", 0, 6),
+			// seconds + 6 digits of microseconds ($usec is "0.xxxxxxxx")
+			'id' => $ts . substr( $usec, 2, 6 ),
 			'profile_url' => $wgServer. '/User:' . $currentUser->getTitleKey(),
 			'we_source' => 'wikieducator',
 			'we_tags' => $tags,
